@@ -22,6 +22,10 @@ public class KycVerification extends BaseEntity{
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Prevents concurrent KYC updates by detecting version conflicts and avoiding stale data overwrites.
+    @Version //Optimistic Lock
+    private Long version;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "document_type", nullable = false, length = 20)
     private DocumentType documentType;
