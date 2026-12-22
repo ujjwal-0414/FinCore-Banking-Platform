@@ -150,6 +150,41 @@ public class GlobalExceptionHandler {
 
     }
 
+    // Handles requests for branches that do not exist
+    @ExceptionHandler(BranchNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleBranchNotFound(
+            BranchNotFoundException ex, HttpServletRequest request) {
+
+        ApiErrorResponse response = new ApiErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(response);
+    }
+
+    // Handles duplicate branch code or IFSC conflicts
+    @ExceptionHandler(BranchConflictException.class)
+    public ResponseEntity<ApiErrorResponse> handleBranchConflict(
+            BranchConflictException ex, HttpServletRequest request) {
+
+        ApiErrorResponse response = new ApiErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(response);
+    }
 
     // it handles the uncaught exception
     @ExceptionHandler(Exception.class)
