@@ -32,14 +32,14 @@ public class Customer extends BaseEntity{
     @Column(nullable = false,unique = true)
     private String phoneNumber;
 
-    // this means relationship is mapped by the customer field in Account
     @OneToMany(mappedBy = "customer")
-    private List<Account> accounts = new ArrayList<>(); // new ArrayList<>() instead of to work immediately without getting NullPointerException
+    private List<AccountHolder> accountHolders = new ArrayList<>();// new ArrayList<>() instead of to work immediately without getting NullPointerException
 
     // @OneToMany(mappedBy = "customer", cascade = CascadeType.ALL) -> cascade = CascadeType.ALL, means operations performed on a Customer can propagate to its associated entities
     @OneToMany(mappedBy = "customer")
     private List<Address> addresses = new ArrayList<>();
 
+    // this means relationship is mapped by the customer field in KycVerification
     @OneToMany(mappedBy = "customer")
     private List<KycVerification> kycVerifications = new ArrayList<>();
 

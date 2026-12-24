@@ -8,6 +8,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 public class AccountResponse {
@@ -26,9 +27,7 @@ public class AccountResponse {
 
     private boolean jointAccount;
 
-    private Long customerId;
-
-    private String customerName;
+    private List<AccountHolderResponse> accountHolders;
 
     private Long branchId;
 

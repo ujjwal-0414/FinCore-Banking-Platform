@@ -4,8 +4,10 @@ import com.ujjwal.account_service.dto.request.AccountCreateRequest;
 import com.ujjwal.account_service.dto.request.AccountStatusUpdateRequest;
 import com.ujjwal.account_service.dto.response.AccountResponse;
 import com.ujjwal.account_service.entity.Account;
+import com.ujjwal.account_service.entity.AccountHolder;
 import com.ujjwal.account_service.entity.Branch;
 import com.ujjwal.account_service.entity.Customer;
+import com.ujjwal.account_service.enums.AccountHolderRole;
 import com.ujjwal.account_service.enums.AccountStatus;
 import com.ujjwal.account_service.enums.KycStatus;
 import com.ujjwal.account_service.exception.AccountConflictException;
@@ -13,10 +15,7 @@ import com.ujjwal.account_service.exception.AccountNotFoundException;
 import com.ujjwal.account_service.exception.BranchNotFoundException;
 import com.ujjwal.account_service.exception.CustomerNotFoundException;
 import com.ujjwal.account_service.mapper.AccountMapper;
-import com.ujjwal.account_service.repository.AccountRepository;
-import com.ujjwal.account_service.repository.BranchRepository;
-import com.ujjwal.account_service.repository.CustomerRepository;
-import com.ujjwal.account_service.repository.KycVerificationRepository;
+import com.ujjwal.account_service.repository.*;
 import com.ujjwal.account_service.service.AccountService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,8 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.security.SecureRandom;
-import java.util.EnumSet;
-import java.util.List;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -35,6 +33,7 @@ public class AccountServiceImpl implements AccountService {
     private final KycVerificationRepository kycVerificationRepository;
     private final BranchRepository branchRepository;
     private final AccountRepository accountRepository;
+    private final AccountHolderRepository accountHolderRepository;
     private final AccountMapper accountMapper;
 
     // Initializes SecureRandom to generate cryptographically strong random account numbers
@@ -44,34 +43,95 @@ public class AccountServiceImpl implements AccountService {
     @Transactional
     public AccountResponse createAccount(AccountCreateRequest request) {
 
-        //Validating customer
-        Customer customer = customerRepository.findById(request.getCustomerId())
-                .orElseThrow(() -> new CustomerNotFoundException(request.getCustomerId()));
+        //Validate that all customer IDs are unique
+        Set<Long> customerIds = new HashSet<>();
 
-        //Verifying customer kyc
-        boolean isKycVerified = kycVerificationRepository.existsByCustomer_IdAndStatus(customer.getId(), KycStatus.VERIFIED);
+        customerIds.add(request.getCustomerId());
 
-        if (!isKycVerified) {
-            throw new AccountConflictException("Account cannot be opened without at least one VERIFIED KYC document");
+        if (request.getJointCustomerIds() != null) {
+            for (Long jointCustomerId : request.getJointCustomerIds()) {
+
+                if (!customerIds.add(jointCustomerId)) {
+                    throw new AccountConflictException(
+                            "Duplicate customer ID found: " + jointCustomerId
+                    );
+                }
+            }
         }
 
-        //Validating branch
+        //Retrieve and validate the primary customer
+        Customer primaryCustomer = getCustomerOrThrow(
+                request.getCustomerId()
+        );
+
+        validateCustomerKyc(primaryCustomer.getId());
+
+        //Retrieve and validate all joint customers
+        List<Customer> jointCustomers = new ArrayList<>();
+
+        if (request.getJointCustomerIds() != null) {
+
+            for (Long customerId : request.getJointCustomerIds()) {
+
+                Customer customer = getCustomerOrThrow(customerId);
+
+                validateCustomerKyc(customer.getId());
+
+                jointCustomers.add(customer);
+            }
+        }
+
+        //Validate branch
         Branch branch = branchRepository.findById(request.getBranchId())
                 .orElseThrow(() -> new BranchNotFoundException(request.getBranchId()));
 
         if (!branch.isActive()) {
-            throw new AccountConflictException("Cannot open an account at an inactive branch");
+            throw new AccountConflictException(
+                    "Cannot open an account at an inactive branch"
+            );
         }
 
-        String accountNumber = generateUniqueAccountNumber();
-        //Map request and initialize banking fields
-        Account account = accountMapper.toEntity(request, customer, branch);
-        account.setAccountNumber(accountNumber);
+        //Create and initialize account
+        Account account = accountMapper.toEntity(request, branch);
+
+        account.setAccountNumber(generateUniqueAccountNumber());
         account.setBalance(BigDecimal.ZERO);
         account.setAccountStatus(AccountStatus.ACTIVE);
-        account.setJointAccount(false);
+        account.setJointAccount(!jointCustomers.isEmpty());
 
+        //Save account first to obtain its generated ID
         Account savedAccount = accountRepository.save(account);
+
+        // Create the primary account-holder relationship
+        List<AccountHolder> accountHolders = new ArrayList<>();
+
+        AccountHolder primaryHolder = createAccountHolder(
+                savedAccount,
+                primaryCustomer,
+                AccountHolderRole.PRIMARY
+        );
+
+        accountHolders.add(primaryHolder);
+
+        //Create joint account-holder relationships
+        for (Customer jointCustomer : jointCustomers) {
+
+            AccountHolder jointHolder = createAccountHolder(
+                    savedAccount,
+                    jointCustomer,
+                    AccountHolderRole.JOINT
+            );
+
+            accountHolders.add(jointHolder);
+        }
+
+        //Save all account-holder relationships
+        List<AccountHolder> savedHolders =
+                accountHolderRepository.saveAll(accountHolders);
+
+        // Keep the in-memory account collection populated for response mapping
+        savedAccount.getAccountHolders().addAll(savedHolders);
+
         return accountMapper.toResponse(savedAccount);
 
     }
@@ -85,7 +145,7 @@ public class AccountServiceImpl implements AccountService {
             throw new CustomerNotFoundException(customerId);
         }
 
-        return accountRepository.findAllByCustomer_Id(customerId)
+        return accountRepository.findAllByAccountHolders_Customer_Id(customerId)
                 .stream()
                 .map(accountMapper::toResponse)
                 .toList();
@@ -128,6 +188,38 @@ public class AccountServiceImpl implements AccountService {
         return accountMapper.toResponse(updatedAccount);
 
     }
+
+    // Retrieves a customer by ID or throws an exception if the customer does not exist
+    private Customer getCustomerOrThrow(Long customerId) {
+
+        return customerRepository.findById(customerId)
+                .orElseThrow(() -> new CustomerNotFoundException(customerId));
+
+    }
+
+    // Ensures that the customer has a VERIFIED KYC record before allowing account creation
+    private void validateCustomerKyc(Long customerId) {
+
+        boolean isKycVerified = kycVerificationRepository.existsByCustomer_IdAndStatus(customerId, KycStatus.VERIFIED);
+
+        if (!isKycVerified) {
+            throw new AccountConflictException("Customer with ID " + customerId + " does not have a VERIFIED KYC document");
+        }
+
+    }
+
+    // Creates an account-holder relationship linking an account with a customer and their designated role
+    private AccountHolder createAccountHolder(Account account, Customer customer, AccountHolderRole role) {
+
+        AccountHolder accountHolder = new AccountHolder();
+
+        accountHolder.setAccount(account);
+        accountHolder.setCustomer(customer);
+        accountHolder.setHolderRole(role);
+
+        return accountHolder;
+    }
+
 
     // Generates a unique 12-digit account number using SecureRandom, checking the database and retrying up to 10 times if a duplicate exists
     private String generateUniqueAccountNumber() {

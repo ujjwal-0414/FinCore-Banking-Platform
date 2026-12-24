@@ -13,12 +13,12 @@ public interface AccountRepository extends JpaRepository<Account,Long> {
 
     boolean existsByAccountNumber(String accountNumber);
 
-    // Retrieves all accounts associated with the given customer ID
-    @EntityGraph(attributePaths = {"customer", "branch"})
-    List<Account> findAllByCustomer_Id(Long customerId);
+    // Fetches all accounts associated with a customer along with their holders, customers, and branch details
+    @EntityGraph(attributePaths = {"accountHolders","accountHolders.customer","branch"})
+    List<Account> findAllByAccountHolders_Customer_Id(Long customerId);
 
-    // Eagerly fetches customer and branch associations while retrieving an account by its ID.
-    @EntityGraph(attributePaths = {"customer", "branch"})
+    // Fetches an account by ID along with its account holders, customers, and branch details
+    @EntityGraph(attributePaths = {"accountHolders","accountHolders.customer","branch"})
     Optional<Account> findWithCustomerAndBranchById(Long id);
 
 }

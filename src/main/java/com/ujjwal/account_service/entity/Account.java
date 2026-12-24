@@ -10,6 +10,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @Getter
 @Setter
@@ -44,12 +46,11 @@ public class Account extends BaseEntity {
     @Column(nullable = false)
     private boolean jointAccount = false;
 
-    //Account is the owning side here
-    @ManyToOne(fetch = FetchType.LAZY,optional = false) // optional used bcz account must have a customer,it cannot be null
-    @JoinColumn(name = "customer_id",nullable = false)
-    private Customer customer;
+    @OneToMany(mappedBy = "account")
+    private List<AccountHolder> accountHolders = new ArrayList<>();
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
+    //Account is the owning side here
+    @ManyToOne(fetch = FetchType.LAZY,optional = false) // optional used bcz account must have a branch,it cannot be null
     @JoinColumn(name = "branch_id",nullable = false)
     private Branch branch;
 
