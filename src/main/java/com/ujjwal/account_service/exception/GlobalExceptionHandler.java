@@ -30,6 +30,24 @@ public class GlobalExceptionHandler {
                 .body(response);
     }
 
+    //handles duplicate customer conflicts
+    @ExceptionHandler(CustomerConflictException.class)
+    public ResponseEntity<ApiErrorResponse> handleCustomerConflict(
+            CustomerConflictException ex, HttpServletRequest request) {
+
+        ApiErrorResponse response = new ApiErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(response);
+    }
+
     @ExceptionHandler(AddressNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleAddressNotFound(
             AddressNotFoundException ex,

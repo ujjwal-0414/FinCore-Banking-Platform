@@ -4,6 +4,7 @@ import com.ujjwal.account_service.dto.request.CustomerCreateRequest;
 import com.ujjwal.account_service.dto.request.CustomerUpdateRequest;
 import com.ujjwal.account_service.dto.response.CustomerResponse;
 import com.ujjwal.account_service.entity.Customer;
+import com.ujjwal.account_service.exception.CustomerConflictException;
 import com.ujjwal.account_service.exception.CustomerNotFoundException;
 import com.ujjwal.account_service.mapper.CustomerMapper;
 import com.ujjwal.account_service.repository.CustomerRepository;
@@ -23,8 +24,22 @@ public class CustomerServiceImpl implements CustomerService {
 
     @Override
     public CustomerResponse createCustomer(CustomerCreateRequest request){
+
+        if (customerRepository.existsByEmailIgnoreCase(request.getEmail())) {
+            throw new CustomerConflictException(
+                    "Email is already registered"
+            );
+        }
+
+        if (customerRepository.existsByPhoneNumber(request.getPhoneNumber())) {
+            throw new CustomerConflictException(
+                    "Phone number is already registered"
+            );
+        }
+
         Customer customer = customerMapper.toEntity(request);
         Customer savedCustomer = customerRepository.save(customer);
+
         return customerMapper.toResponse(savedCustomer);
     }
 
@@ -48,6 +63,20 @@ public class CustomerServiceImpl implements CustomerService {
 
         Customer existingCustomer = customerRepository.findById(id)
                 .orElseThrow(() -> new CustomerNotFoundException(id));
+
+        if (customerRepository.existsByEmailIgnoreCaseAndIdNot(
+                request.getEmail(), id)) {
+            throw new CustomerConflictException(
+                    "Email is already registered by another customer"
+            );
+        }
+
+        if (customerRepository.existsByPhoneNumberAndIdNot(
+                request.getPhoneNumber(), id)) {
+            throw new CustomerConflictException(
+                    "Phone number is already registered by another customer"
+            );
+        }
 
         customerMapper.updateEntity(request,existingCustomer);
         Customer updatedCustomer = customerRepository.save(existingCustomer);
