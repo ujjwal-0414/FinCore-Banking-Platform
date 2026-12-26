@@ -15,7 +15,7 @@ import java.net.URI;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/customers/{customerId}/kyc-verifications")
+@RequestMapping("/api/v1/customers/{customerId}/kyc-verifications")
 @RequiredArgsConstructor
 @Validated
 public class KycController {

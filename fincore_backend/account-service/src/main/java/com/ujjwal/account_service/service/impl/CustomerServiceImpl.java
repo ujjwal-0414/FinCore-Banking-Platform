@@ -11,6 +11,7 @@ import com.ujjwal.account_service.repository.CustomerRepository;
 import com.ujjwal.account_service.service.CustomerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -23,6 +24,7 @@ public class CustomerServiceImpl implements CustomerService {
     private final CustomerMapper customerMapper;
 
     @Override
+    @Transactional
     public CustomerResponse createCustomer(CustomerCreateRequest request){
 
         if (customerRepository.existsByEmailIgnoreCase(request.getEmail())) {
@@ -44,6 +46,7 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public CustomerResponse getCustomerById(Long id){
         Customer customer = customerRepository.findById(id)
                 .orElseThrow(() -> new CustomerNotFoundException(id));
@@ -51,6 +54,7 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CustomerResponse> getAllCustomers() {
         return customerRepository.findAll()
                 .stream()
@@ -59,6 +63,7 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
+    @Transactional
     public CustomerResponse updateCustomer(Long id, CustomerUpdateRequest request){
 
         Customer existingCustomer = customerRepository.findById(id)

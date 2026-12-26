@@ -15,7 +15,7 @@ import java.net.URI;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/customers/{customerId}/addresses")
+@RequestMapping("/api/v1/customers/{customerId}/addresses")
 @RequiredArgsConstructor
 @Validated
 public class AddressController {
